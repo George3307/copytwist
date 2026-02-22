@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CopyTwist - AI文案变体器</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f0f1a;--card:#1a1a2e;--card2:#16213e;--accent:#7c3aed;--accent2:#a78bfa;--text:#e2e8f0;--text2:#94a3b8;--border:#2d2d44;--success:#10b981;--error:#ef4444}
+body{font-family:-apple-system,'Segoe UI','Noto Sans SC',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:20px 16px 40px}
+.container{max-width:720px;margin:0 auto}
+header{text-align:center;padding:32px 0 28px}
+h1{font-size:2.4em;background:linear-gradient(135deg,#7c3aed,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-weight:800;letter-spacing:-0.5px}
+.subtitle{color:var(--text2);margin-top:6px;font-size:1.05em}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;margin-bottom:16px;transition:border-color .2s}
+.card:hover{border-color:#7c3aed33}
+.api-bar{display:flex;gap:10px;align-items:center}
+.api-bar input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-size:14px;font-family:monospace}
+.api-bar input:focus{outline:none;border-color:var(--accent)}
+.api-bar .status{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.api-bar .status.ok{background:var(--success);box-shadow:0 0 8px #10b98155}
+.api-bar .status.no{background:var(--error);box-shadow:0 0 8px #ef444455}
+label{font-weight:600;color:var(--text2);display:block;margin-bottom:8px;font-size:13px;text-transform:uppercase;letter-spacing:0.5px}
+textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;font-size:15px;color:var(--text);resize:vertical;min-height:120px;font-family:inherit;transition:border-color .2s;line-height:1.6}
+textarea:focus{outline:none;border-color:var(--accent)}
+textarea::placeholder{color:var(--text2);opacity:.6}
+.styles-grid{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 20px}
+.style-chip{padding:7px 16px;border-radius:20px;border:1.5px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:13.5px;transition:all .2s;user-select:none}
+.style-chip.active{border-color:var(--accent);background:var(--accent);color:white;box-shadow:0 2px 12px #7c3aed44}
+.style-chip:hover:not(.active){border-color:var(--accent2);color:var(--text)}
+button.generate{width:100%;padding:14px;background:linear-gradient(135deg,#7c3aed,#06b6d4);color:white;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;transition:all .25s;letter-spacing:0.3px}
+button.generate:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 6px 24px #7c3aed44}
+button.generate:active{transform:translateY(0)}
+button.generate:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.results{display:grid;gap:14px;margin-top:16px}
+.result-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;transition:border-color .2s}
+.result-card:hover{border-color:var(--accent2)}
+.result-style{font-size:12px;color:var(--accent2);font-weight:700;text-transform:uppercase;margin-bottom:10px;letter-spacing:0.8px}
+.result-text{font-size:15px;line-height:1.75;color:var(--text);white-space:pre-wrap}
+.copy-btn{margin-top:14px;padding:6px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:12px;color:var(--text2);transition:all .2s}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent2)}
+.loading{text-align:center;padding:40px;color:var(--text2)}
+.spinner{display:inline-block;width:20px;height:20px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin-right:10px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error-msg{color:var(--error);text-align:center;padding:20px;background:var(--card);border:1px solid #ef444433;border-radius:14px}
+footer{text-align:center;padding:32px 0 8px;color:var(--text2);font-size:12px;opacity:.6}
+footer a{color:var(--accent2);text-decoration:none}
+@media(max-width:480px){
+  h1{font-size:1.8em}
+  .card{padding:18px}
+  .style-chip{padding:6px 12px;font-size:12.5px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>✨ CopyTwist</h1>
+    <p class="subtitle">一键将文案改写成多种风格</p>
+  </header>
+
+  <div class="card">
+    <label>OpenAI API Key</label>
+    <div class="api-bar">
+      <div class="status no" id="apiStatus"></div>
+      <input type="password" id="apiKey" placeholder="sk-..." spellcheck="false">
+    </div>
+    <p style="margin-top:8px;font-size:12px;color:var(--text2)">密钥仅存在浏览器本地，不会上传到任何服务器</p>
+  </div>
+
+  <div class="card">
+    <label>输入你的文案</label>
+    <textarea id="input" placeholder="把你想改写的文案粘贴到这里...&#10;&#10;例如：今天去了一家新开的咖啡店，拿铁很好喝，环境也不错，推荐大家去试试。"></textarea>
+
+    <label style="margin-top:20px">选择目标风格（可多选）</label>
+    <div class="styles-grid">
+      <div class="style-chip active" data-style="xiaohongshu">📕 小红书</div>
+      <div class="style-chip" data-style="pengyouquan">💬 朋友圈</div>
+      <div class="style-chip" data-style="formal">💼 正式商务</div>
+      <div class="style-chip" data-style="twitter">🐦 推特/X</div>
+      <div class="style-chip" data-style="funny">😂 搞笑段子</div>
+      <div class="style-chip" data-style="poetic">🌸 文艺诗意</div>
+    </div>
+
+    <button class="generate" id="btn" onclick="generate()">🚀 开始改写</button>
+  </div>
+
+  <div id="output"></div>
+
+  <footer>Powered by <a href="https://github.com/George3307/copytwist" target="_blank">CopyTwist</a></footer>
+</div>
+
+<script>
+const STYLES={
+  xiaohongshu:'小红书种草风格：用emoji开头，语气活泼可爱，多用感叹号和emoji，像闺蜜分享好物。加上合适的标签。',
+  pengyouquan:'微信朋友圈风格：简短精炼，略带文艺或感悟，适合配图发朋友圈。可以用少量emoji。',
+  formal:'正式商务风格：专业、严谨、有条理，适合工作邮件或报告。不用emoji。',
+  twitter:'Twitter/X风格：简短有力，观点鲜明，适当用英文或网络用语，280字符以内。',
+  funny:'搞笑段子风格：幽默诙谐，用夸张手法，让人看了想笑。可以用谐音梗或网络梗。',
+  poetic:'文艺诗意风格：优美的文字，有画面感和意境，像散文诗一样。'
+};
+const STYLE_NAMES={xiaohongshu:'📕 小红书',pengyouquan:'💬 朋友圈',formal:'💼 正式商务',twitter:'🐦 推特/X',funny:'😂 搞笑段子',poetic:'🌸 文艺诗意'};
+
+const apiKeyInput=document.getElementById('apiKey');
+const apiStatus=document.getElementById('apiStatus');
+
+apiKeyInput.value=localStorage.getItem('copytwist_apikey')||'';
+updateStatus();
+apiKeyInput.addEventListener('input',()=>{
+  localStorage.setItem('copytwist_apikey',apiKeyInput.value.trim());
+  updateStatus();
+});
+function updateStatus(){
+  const has=apiKeyInput.value.trim().startsWith('sk-');
+  apiStatus.className='status '+(has?'ok':'no');
+}
+
+document.querySelectorAll('.style-chip').forEach(el=>{
+  el.addEventListener('click',()=>el.classList.toggle('active'));
+});
+
+async function generate(){
+  const apiKey=apiKeyInput.value.trim();
+  if(!apiKey){alert('请先输入 OpenAI API Key');return}
+  const text=document.getElementById('input').value.trim();
+  const styles=[...document.querySelectorAll('.style-chip.active')].map(e=>e.dataset.style);
+  if(!text){alert('请输入文案');return}
+  if(!styles.length){alert('请至少选择一种风格');return}
+
+  const btn=document.getElementById('btn');
+  const output=document.getElementById('output');
+  btn.disabled=true;btn.textContent='⏳ AI正在改写...';
+  output.innerHTML='<div class="loading"><span class="spinner"></span>正在生成中，请稍候...</div>';
+
+  const stylePrompts=styles.map(s=>`【${s}】: ${STYLES[s]}`).join('\n');
+  const prompt=`你是一个文案大师。请将以下文案改写成不同风格的版本。\n\n原文：\n${text}\n\n请分别按以下风格改写（每种风格一个版本）：\n${stylePrompts}\n\n输出JSON格式：{"results": [{"style": "风格key", "text": "改写后的文案"}]}\n只输出JSON，不要其他内容。`;
+
+  try{
+    const resp=await fetch('https://api.openai.com/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${apiKey}`},
+      body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:prompt}],temperature:0.8,max_tokens:2000})
+    });
+    if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||`API错误 ${resp.status}`)}
+    const data=await resp.json();
+    const content=data.choices?.[0]?.message?.content||'';
+    const jsonMatch=content.match(/\{[\s\S]*\}/);
+    if(!jsonMatch)throw new Error('AI返回格式异常');
+    const parsed=JSON.parse(jsonMatch[0]);
+
+    output.innerHTML='<div class="results">'+parsed.results.map(r=>`
+      <div class="result-card">
+        <div class="result-style">${STYLE_NAMES[r.style]||r.style}</div>
+        <div class="result-text">${esc(r.text)}</div>
+        <button class="copy-btn" onclick="copyText(this)">📋 复制</button>
+      </div>`).join('')+'</div>';
+  }catch(e){
+    output.innerHTML=`<div class="error-msg">❌ ${esc(e.message)}</div>`;
+  }
+  btn.disabled=false;btn.textContent='🚀 开始改写';
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function copyText(btn){
+  navigator.clipboard.writeText(btn.previousElementSibling.textContent);
+  btn.textContent='✅ 已复制';setTimeout(()=>btn.textContent='📋 复制',1500);
+}
+</script>
+</body>
+</html>
